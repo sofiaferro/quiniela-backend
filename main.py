@@ -1,5 +1,5 @@
-from fastapi import FastAPI, UploadFile, File
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.responses import Response, StreamingResponse
 from openai import OpenAI
 import os
 import time
@@ -10,27 +10,66 @@ app = FastAPI()
 
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
+STT_MODEL = "gpt-4o-mini-transcribe"
+TTS_MODEL = "tts-1"
+TTS_VOICE = "nova"
+
+# Lo que dice la Pi apenas soltás el botón, mientras el backend trabaja.
+# La Pi las baja una vez y las guarda; si cambiás un texto, la baja de nuevo.
+REACCIONES = [
+    "Mmm... dejame ver tu sueño.",
+    "A ver, a ver... ya veo algo.",
+    "Esperá, que el sueño está hablando.",
+    "Dejame consultar la Tirada.",
+]
+_audio_reacciones: dict[int, bytes] = {}
+
+# Formatos de /voice. pcm es lo que la Pi puede mandar directo a aplay
+# mientras llega (24 kHz, 16 bits, mono); mp3 queda para clientes viejos.
+FORMATOS = {"mp3": "audio/mpeg", "pcm": "audio/pcm"}
+
 
 @app.get("/")
 def health():
     return {"status": "ok"}
 
 
+@app.get("/reacciones")
+def reacciones():
+    return {"reacciones": [{"id": i, "texto": t} for i, t in enumerate(REACCIONES)]}
+
+
+@app.get("/reacciones/{i}")
+def reaccion(i: int):
+    if not 0 <= i < len(REACCIONES):
+        raise HTTPException(status_code=404)
+    if i not in _audio_reacciones:
+        _audio_reacciones[i] = client.audio.speech.create(
+            model=TTS_MODEL,
+            voice=TTS_VOICE,
+            input=REACCIONES[i],
+            response_format="pcm",
+        ).content
+    return Response(_audio_reacciones[i], media_type="audio/pcm")
+
+
 @app.post("/voice")
-async def voice(audio: UploadFile = File(...)):
+async def voice(audio: UploadFile = File(...), formato: str = "mp3"):
+    if formato not in FORMATOS:
+        raise HTTPException(status_code=422, detail=f"formato tiene que ser uno de {list(FORMATOS)}")
     t_start = time.time()
 
     # 1. STT
     audio_bytes = await audio.read()
     t_stt_start = time.time()
     transcription = client.audio.transcriptions.create(
-        model="whisper-1",
+        model=STT_MODEL,
         file=("audio.wav", audio_bytes, "audio/wav"),
         language="es",
     )
     t_stt = time.time() - t_stt_start
     sueno = transcription.text
-    print(f"\n⏱️  STT (whisper-1): {t_stt:.2f}s")
+    print(f"\n⏱️  STT ({STT_MODEL}): {t_stt:.2f}s")
     print(f"🌙 Sueño: {sueno}")
 
     # 2. LLM
@@ -48,10 +87,10 @@ async def voice(audio: UploadFile = File(...)):
     def stream_audio():
         state = {"first_chunk_time": None}
         with client.audio.speech.with_streaming_response.create(
-            model="tts-1",
-            voice="nova",
+            model=TTS_MODEL,
+            voice=TTS_VOICE,
             input=respuesta_texto,
-            response_format="mp3",
+            response_format=formato,
         ) as response:
             for chunk in response.iter_bytes(chunk_size=4096):
                 if state["first_chunk_time"] is None:
@@ -63,5 +102,5 @@ async def voice(audio: UploadFile = File(...)):
 
     return StreamingResponse(
         stream_audio(),
-        media_type="audio/mpeg",
+        media_type=FORMATOS[formato],
     )

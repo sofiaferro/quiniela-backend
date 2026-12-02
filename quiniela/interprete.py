@@ -22,10 +22,7 @@ Reglas estrictas:
 4. Si aparecen más de dos, elegí los dos MÁS centrales/frecuentes de la narrativa.
 
 Devolvé EXACTAMENTE este JSON, sin texto adicional:
-{{
-  "simbolos": ["simbolo1", "simbolo2"],
-  "razonamiento": "una oración breve explicando por qué esos dos"
-}}"""
+{{"simbolos": ["simbolo1", "simbolo2"]}}"""
 
 
 def interpretar_sueno(sueno: str, client: OpenAI) -> dict:
@@ -49,6 +46,8 @@ def interpretar_sueno(sueno: str, client: OpenAI) -> dict:
         ],
         response_format={"type": "json_object"},
         temperature=0.7,
+        # Solo dos símbolos: cortar corto ahorra tiempo de generación
+        max_tokens=40,
     )
     
     data = json.loads(response.choices[0].message.content)
