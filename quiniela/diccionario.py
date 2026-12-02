@@ -51,6 +51,40 @@ SYNONYMS: dict[str, str] = {
 }
 
 
+# Las claves van sin tildes para matchear; el TTS las tiene que leer bien
+# ("nino" sonaba nino, "carcel" con el acento corrido).
+HABLADO: dict[str, str] = {
+    "nino": "niño", "nina bonita": "niña bonita", "revolver": "revólver",
+    "balcon": "balcón", "carcel": "cárcel", "caida": "caída",
+    "inundacion": "inundación", "vibora": "víbora", "ladron": "ladrón",
+    "medico": "médico", "muerto suenos": "muerto en sueños",
+}
+
+_UNIDADES = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"]
+_DIEZ_A_VEINTINUEVE = [
+    "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete",
+    "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés",
+    "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve",
+]
+_DECENAS = {3: "treinta", 4: "cuarenta", 5: "cincuenta", 6: "sesenta",
+            7: "setenta", 8: "ochenta", 9: "noventa"}
+
+
+def simbolo_hablado(simbolo: str) -> str:
+    return HABLADO.get(simbolo, simbolo)
+
+
+def numero_hablado(numero: str) -> str:
+    """'58' -> 'cincuenta y ocho', '01' -> 'cero uno'. En cifras el TTS se trababa."""
+    n = int(numero)
+    if n < 10:
+        return f"cero {_UNIDADES[n]}"
+    if n < 30:
+        return _DIEZ_A_VEINTINUEVE[n - 10]
+    decena, unidad = divmod(n, 10)
+    return _DECENAS[decena] + (f" y {_UNIDADES[unidad]}" if unidad else "")
+
+
 def normalizar_simbolo(palabra: str) -> str | None:
     """Dado una palabra, devuelve el símbolo canónico de la quiniela o None."""
     palabra = palabra.lower().strip()

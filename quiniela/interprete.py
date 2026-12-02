@@ -2,7 +2,7 @@
 
 import json
 from openai import OpenAI
-from .diccionario import QUINIELA, SYNONYMS, normalizar_simbolo
+from .diccionario import QUINIELA, SYNONYMS, normalizar_simbolo, numero_hablado, simbolo_hablado
 
 
 def construir_prompt() -> str:
@@ -82,10 +82,10 @@ def interpretar_sueno(sueno: str, client: OpenAI) -> dict:
 
 def construir_respuesta_hablada(resultado: dict) -> str:
     """Arma el texto que va a leer el TTS."""
-    s1, s2 = resultado["simbolos"]
-    n1, n2 = resultado["numeros"]
-    jugada = resultado["jugada"]
-    
+    s1, s2 = (simbolo_hablado(s) for s in resultado["simbolos"])
+    n1, n2 = (numero_hablado(n) for n in resultado["numeros"])
+    jugada = f"{n1}, {n2}"
+
     return (
         f"En tu sueño veo dos símbolos: {s1}, que es el {n1}, "
         f"y {s2}, que es el {n2}. "

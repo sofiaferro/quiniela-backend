@@ -14,13 +14,14 @@ STT_MODEL = "gpt-4o-mini-transcribe"
 TTS_MODEL = "tts-1"
 TTS_VOICE = "nova"
 
-# Lo que dice la Pi apenas soltás el botón, mientras el backend trabaja.
+# Lo que dice la abuela apenas soltás el botón, mientras el backend trabaja.
 # La Pi las baja una vez y las guarda; si cambiás un texto, la baja de nuevo.
+# Cortas: la respuesta espera a que termine la frase.
 REACCIONES = [
-    "Mmm... dejame ver tu sueño.",
-    "A ver, a ver... ya veo algo.",
-    "Esperá, que el sueño está hablando.",
-    "Dejame consultar la Tirada.",
+    "A ver... dejame pensar.",
+    "Mmm, esperá que me acuerdo.",
+    "Ay, a ver, a ver...",
+    "Dejame ver, tesoro...",
 ]
 _audio_reacciones: dict[int, bytes] = {}
 
