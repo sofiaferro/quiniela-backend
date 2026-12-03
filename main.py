@@ -1,6 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import Response, StreamingResponse
 from openai import OpenAI
+import hashlib
 import os
 import time
 
@@ -11,8 +12,23 @@ app = FastAPI()
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
 STT_MODEL = "gpt-4o-mini-transcribe"
-TTS_MODEL = "tts-1"
-TTS_VOICE = "nova"
+TTS_MODEL = "gpt-4o-mini-tts"
+TTS_VOICE = "shimmer"
+# Quién habla. En inglés porque el modelo lo sigue mejor; igual habla en castellano.
+TTS_INSTRUCCIONES = """\
+Voice Affect: A very old Argentine grandmother, about eighty-five. Her voice is thin, frail and breathy, with a gentle tremble (a slight quaver) on long vowels, and it cracks a little on higher notes. Low energy, as if speaking from an armchair.
+
+Accent: Porteño Rioplatense Spanish from Buenos Aires: "ll" and "y" sound like a soft "sh" ("shuvia", "sho"), with the sing-song Italian-like melody of an old woman from the barrio.
+
+Tone: Tender and a bit mischievous, like a nona sharing a quiniela secret with her grandchild. Never mystical, never formal.
+
+Pacing: Slow. She takes small breaths between phrases, sometimes lets out a soft sigh or a little "ay" while she remembers.
+
+Pauses: A short pause before each number, and a longer one before the final play.
+
+Pronunciation: Even though her voice is weak, every number comes out slow and clear, never mumbled."""
+# Cambia si cambia la voz: la Pi vuelve a bajar las reacciones aunque el texto sea el mismo
+VOZ_ID = hashlib.sha1(f"{TTS_MODEL}|{TTS_VOICE}|{TTS_INSTRUCCIONES}".encode()).hexdigest()[:8]
 
 # Lo que dice la abuela apenas soltás el botón, mientras el backend trabaja.
 # La Pi las baja una vez y las guarda; si cambiás un texto, la baja de nuevo.
@@ -37,7 +53,7 @@ def health():
 
 @app.get("/reacciones")
 def reacciones():
-    return {"reacciones": [{"id": i, "texto": t} for i, t in enumerate(REACCIONES)]}
+    return {"reacciones": [{"id": i, "texto": t, "voz": VOZ_ID} for i, t in enumerate(REACCIONES)]}
 
 
 @app.get("/reacciones/{i}")
@@ -48,6 +64,7 @@ def reaccion(i: int):
         _audio_reacciones[i] = client.audio.speech.create(
             model=TTS_MODEL,
             voice=TTS_VOICE,
+            instructions=TTS_INSTRUCCIONES,
             input=REACCIONES[i],
             response_format="pcm",
         ).content
@@ -90,6 +107,7 @@ async def voice(audio: UploadFile = File(...), formato: str = "mp3"):
         with client.audio.speech.with_streaming_response.create(
             model=TTS_MODEL,
             voice=TTS_VOICE,
+            instructions=TTS_INSTRUCCIONES,
             input=respuesta_texto,
             response_format=formato,
         ) as response:
